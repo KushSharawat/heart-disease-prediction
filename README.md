@@ -1,5 +1,7 @@
 # Heart Disease Prediction Using Machine Learning
 
+**Live app:** [kushsharawat.github.io/heart-disease-prediction](https://kushsharawat.github.io/heart-disease-prediction/) – enter 13 clinical measurements and see the model's predicted risk and what drives it.
+
 An end-to-end classification project that predicts whether a patient has heart disease from 13 clinical measurements. It uses the **UCI Heart Disease (Cleveland)** dataset: data checks, exploratory data analysis, a scikit-learn preprocessing pipeline, and a comparison of five models.
 
 ![ROC curves](images/roc_curves.png)
@@ -46,6 +48,10 @@ The dataset is included in `data/`, so the notebook runs offline and gives repro
 ## Dataset
 
 Janosi, A., Steinbrunn, W., Pfisterer, M., & Detrano, R. (1989). *Heart Disease* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C52P4X, licensed under CC BY 4.0.
+
+## Live app
+
+`docs/index.html` is a browser version of the final Logistic Regression model. The fitted scaler, imputer values, one-hot categories and coefficients are embedded in the page, so predictions run locally; they match scikit-learn's on all 61 test patients. It is served with GitHub Pages from the `docs/` folder.
 
 ## Limitations and next steps
 

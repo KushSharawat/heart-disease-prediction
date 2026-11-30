@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart Disease Risk Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, careful – a screening tool that explains itself
+   IDEA: the patient chart beside a monitor: inputs on the chart, the result on the screen
+   PICTURE: the live result panel – large probability, ECG trace, risk scale and drivers
+   COLOUR and TYPE: paper white, ink, ECG red #d6334a, slate blue #3d6fb6 for lower risk; Atkinson Hyperlegible + Fraunces numerals
+   LAYOUT: modest title, then chart (form) left and sticky monitor right; performance and method below */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#12151b);--card:light-dark(#ffffff,#1b2029);--ink:light-dark(#1c2430,#e9edf3);--soft:light-dark(#5b6676,#9aa6b6);--line:light-dark(#e3e1da,#2c3340);--red:light-dark(#d6334a,#ff5d72);--blue:light-dark(#3d6fb6,#7fa8e8);--field:light-dark(#fbfbf9,#151a22);--mon:#0f1a1f;--monink:#e8fff6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4vw,46px)/1.08 Fraunces,Georgia,serif;margin:0 0 10px;text-wrap:balance}
+h2{font:600 clamp(24px,3vw,32px)/1.1 Fraunces,Georgia,serif;margin:0 0 14px}
+h3{font-size:17px;margin:0 0 12px}
+.intro{color:var(--soft);max-width:44em;margin:0}
+.warn{margin-top:14px;display:inline-block;font-size:14px;border-left:3px solid var(--red);padding:4px 12px;background:var(--card)}
+.app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:28px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,30px)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:18px 0 6px}
+fieldset:first-of-type{border-top:0;padding-top:0}
+legend{float:left;width:100%;font-weight:700;font-size:15px;padding:0 0 12px;color:var(--soft)}
+legend+*{clear:both}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:6px}
+.f label output{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.f small{display:block;color:var(--soft);font-size:13px;margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--red);height:28px}
+select{width:100%;font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);padding:0 10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:var(--field)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+/* monitor */
+.monitor{position:sticky;top:16px;background:var(--mon);color:var(--monink);border-radius:16px;padding:clamp(20px,3vw,30px);box-shadow:0 18px 40px -24px rgba(0,0,0,.5)}
+.mlabel{font-size:14px;color:#9fc7bb;margin:0}
+.big{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}
+.big b{font:600 clamp(56px,8vw,88px)/1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.big span{font-size:22px;color:#9fc7bb}
+.verdict{font-size:19px;font-weight:700;margin:0 0 14px}
+.ecg{display:block;width:100%;height:70px;margin:4px 0 14px}
+.ecg path{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 2.4s linear infinite}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.ecg path{animation:none;stroke-dashoffset:0}}
+.scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#7fa8e8,#e9d48a 50%,#ff5d72)}
+.scale i{position:absolute;top:-6px;width:4px;height:24px;border-radius:2px;background:#fff;transform:translateX(-2px);transition:left .4s}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:#9fc7bb;margin-top:6px}
+.drivers{margin-top:22px}
+.drivers h3{color:#cfe9e0;font-size:15px;margin-bottom:4px}
+.drivers p{font-size:13px;color:#9fc7bb;margin:0 0 12px}
+.d{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 10px;align-items:center;font-size:14px;margin-bottom:8px}
+.d .track{position:relative;height:10px}
+.d .track::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#3b5560}
+.d .track i{position:absolute;top:0;height:10px;border-radius:3px}
+.d em{grid-column:2;font-style:normal;font-size:12px;color:#9fc7bb}
+.note{font-size:13px;color:#9fc7bb;margin:18px 0 0}
+/* performance */
+.perf{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi b{display:block;font:600 32px/1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--soft)}
+.cm{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+.cm th,.cm td{border:1px solid var(--line);padding:12px;text-align:center;font-size:15px}
+.cm th{font-weight:400;color:var(--soft)}
+.cm td b{font-size:22px;display:block}
+.method p,.method li{color:var(--soft)}
+.method ul{padding-left:20px}
+a{color:var(--blue)}
+footer{color:var(--soft);font-size:14px}
+@media(max-width:900px){.app,.perf{grid-template-columns:minmax(0,1fr)}.monitor{position:static;order:-1}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Heart disease risk predictor</h1>
+  <p class="intro">Enter 13 clinical measurements and see the probability of heart disease predicted by a logistic regression model trained on the UCI Cleveland dataset (303 patients). The result updates as you change any value, and shows which measurements push the risk up or down.</p>
+  <p class="warn">An educational machine learning project, not a medical diagnostic tool.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="app">
+    <form class="chart" id="form" onsubmit="return false">
+      <div class="tools">
+        <button type="button" data-ex="lower">Load lower-risk example</button>
+        <button type="button" data-ex="higher">Load higher-risk example</button>
+        <button type="button" id="reset">Reset to typical values</button>
+      </div>
+      <div id="fs"></div>
+    </form>
+
+    <aside class="monitor" aria-live="polite">
+      <p class="mlabel">Predicted probability of heart disease</p>
+      <div class="big"><b id="pct">–</b><span>%</span></div>
+      <p class="verdict" id="verdict"></p>
+      <svg class="ecg" viewBox="0 0 600 70" preserveAspectRatio="none" aria-hidden="true"><path id="ecg" d=""/></svg>
+      <div class="scale"><i id="mark"></i></div>
+      <div class="ticks"><span>0%</span><span>50% decision threshold</span><span>100%</span></div>
+      <div class="drivers">
+        <h3>What's driving this result</h3>
+        <p>Effect of each measurement compared with the average patient in the training data, on the model's log-odds scale.</p>
+        <div id="drv"></div>
+      </div>
+      <p class="note">The model predicts "heart disease" at 50% or above. On unseen test patients it found 93% of people with heart disease.</p>
+    </aside>
+  </div>
+</div></main>
+
+<section class="band"><div class="wrap">
+  <h2>How well the model performs</h2>
+  <div class="perf">
+    <div>
+      <div class="kpis" id="kpis"></div>
+      <p style="color:var(--soft);font-size:15px">Measured on a held-out 20% test set of 61 patients that the model never saw during training (stratified split, random_state=42).</p>
+    </div>
+    <table class="cm" aria-label="Confusion matrix on the test set">
+      <tr><th></th><th>Predicted no disease</th><th>Predicted disease</th></tr>
+      <tr><th>Actually no disease</th><td id="tn"></td><td id="fp"></td></tr>
+      <tr><th>Actually has disease</th><td id="fnn"></td><td id="tp"></td></tr>
+    </table>
+  </div>
+</div></section>
+
+<section class="band method"><div class="wrap">
+  <h2>How it works</h2>
+  <ul>
+    <li>Numeric measurements (age, blood pressure, cholesterol, maximum heart rate, ST depression) are filled with the median if missing, then standardised.</li>
+    <li>Coded measurements (sex, chest pain type, ECG results and so on) are filled with the most common value if missing, then one-hot encoded.</li>
+    <li>A scikit-learn logistic regression was trained on the processed data. Its coefficients are embedded in this page, so the prediction runs in your browser and nothing you enter is sent anywhere. Its outputs match scikit-learn's on every test patient.</li>
+  </ul>
+  <p>Code and notebook: <a href="https://github.com/KushSharawat/heart-disease-prediction">github.com/KushSharawat/heart-disease-prediction</a>. Dataset: Janosi, Steinbrunn, Pfisterer and Detrano (1989), UCI Machine Learning Repository, CC BY 4.0.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">Built by Kushagra, MSc Data Science and AI, Sheffield Hallam University.</div></footer>
+
+<script>
+{
+const M={"num": ["age", "trestbps", "chol", "thalach", "oldpeak"], "cat": ["sex", "cp", "fbs", "restecg", "exang", "slope", "ca", "thal"], "mean": [54.549586776859506, 130.95867768595042, 249.8388429752066, 149.96280991735537, 0.9991735537190083], "scale": [8.978372765440131, 17.58610302878636, 52.737566192586975, 22.639527461380734, 1.1206178835595506], "numMedian": [56.0, 130.0, 244.5, 153.5, 0.8], "catMode": [1.0, 4.0, 0.0, 0.0, 0.0, 1.0, 0.0, 3.0], "cats": [[0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [0.0, 1.0], [0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0], [0.0, 1.0, 2.0, 3.0], [3.0, 6.0, 7.0]], "coef": [-0.06093617935388229, 0.34055918357603293, 0.1789198864073768, -0.37247387120628916, 0.2595253984583598, -0.7008358908897292, 0.6903530973764118, -0.6191759931524486, 0.15289842147342253, -0.5747658356901338, 1.0305606138558436, 0.09285943309201418, -0.10334222660533074, -0.15577500264448654, -0.06773008596138015, 0.21302229509255005, -0.27011479216515505, 0.25963199865183856, -0.44063939944452585, 0.6034274153709911, -0.17327080943978207, -1.498640777321029, 0.3517542457759075, 0.6421710867063103, 0.4942326513254946, -0.5402428950844369, -0.2887306118502663, 0.8184907134213868], "b": -0.0257904165105582, "metrics": {"acc": 0.8852459016393442, "prec": 0.8387096774193549, "rec": 0.9285714285714286, "auc": 0.9664502164502166, "cm": [[28, 5], [2, 26]]}, "catFreq": [[0.3181818181818182, 0.6818181818181818], [0.07851239669421488, 0.17355371900826447, 0.2644628099173554, 0.4834710743801653], [0.8553719008264463, 0.1446280991735537], [0.5082644628099173, 0.004132231404958678, 0.48760330578512395], [0.6735537190082644, 0.32644628099173556], [0.4793388429752066, 0.45454545454545453, 0.06611570247933884], [0.6115702479338843, 0.2190082644628099, 0.11983471074380166, 0.049586776859504134], [0.5619834710743802, 0.045454545454545456, 0.3925619834710744]], "examples": {"lower": {"age": 63.0, "sex": 0.0, "cp": 3.0, "trestbps": 135.0, "chol": 252.0, "fbs": 0.0, "restecg": 2.0, "thalach": 172.0, "exang": 0.0, "oldpeak": 0.0, "slope": 1.0, "ca": 0.0, "thal": 3.0}, "higher": {"age": 58.0, "sex": 1.0, "cp": 4.0, "trestbps": 128.0, "chol": 216.0, "fbs": 0.0, "restecg": 2.0, "thalach": 131.0, "exang": 1.0, "oldpeak": 2.2, "slope": 2.0, "ca": 3.0, "thal": 7.0}}};
+const NUM={
+ age:{l:'Age',u:'years',min:29,max:77,step:1},
+ trestbps:{l:'Resting blood pressure',u:'mm Hg',min:94,max:200,step:1},
+ chol:{l:'Serum cholesterol',u:'mg/dl',min:126,max:564,step:1},
+ thalach:{l:'Maximum heart rate achieved',u:'bpm',min:71,max:202,step:1},
+ oldpeak:{l:'ST depression on exercise',u:'mm',min:0,max:6.2,step:0.1,h:'Exercise-induced ST depression relative to rest'}
+};
+const CAT={
+ sex:{l:'Sex',o:[[1,'Male'],[0,'Female']],seg:1},
+ cp:{l:'Chest pain type',o:[[1,'Typical angina'],[2,'Atypical angina'],[3,'Non-anginal pain'],[4,'No chest pain (asymptomatic)']]},
+ fbs:{l:'Fasting blood sugar above 120 mg/dl',o:[[0,'No'],[1,'Yes']],seg:1},
+ restecg:{l:'Resting ECG',o:[[0,'Normal'],[1,'ST-T wave abnormality'],[2,'Left ventricular hypertrophy']]},
+ exang:{l:'Chest pain during exercise',o:[[0,'No'],[1,'Yes']],seg:1},
+ slope:{l:'Slope of peak exercise ST segment',o:[[1,'Upsloping'],[2,'Flat'],[3,'Downsloping']]},
+ ca:{l:'Major vessels coloured by fluoroscopy',o:[[0,'0 vessels'],[1,'1 vessel'],[2,'2 vessels'],[3,'3 vessels'],['','Unknown']]},
+ thal:{l:'Thallium stress test',o:[[3,'Normal'],[6,'Fixed defect'],[7,'Reversible defect'],['','Unknown']]}
+};
+const GROUPS=[['About the patient',['age','sex','trestbps','chol','fbs']],['Symptoms and resting ECG',['cp','restecg','exang']],['Exercise and imaging tests',['thalach','oldpeak','slope','ca','thal']]];
+const state={};
+function typical(){M.num.forEach((k,i)=>state[k]=M.numMedian[i]);M.cat.forEach((k,i)=>state[k]=M.catMode[i])}
+function field(k){
+  if(NUM[k]){const d=NUM[k];return `<div class="f"><label for="${k}"><span>${d.l}</span><output id="o_${k}"></output></label><input type="range" id="${k}" min="${d.min}" max="${d.max}" step="${d.step}">${d.h?`<small>${d.h}</small>`:''}</div>`}
+  const d=CAT[k];
+  if(d.seg)return `<div class="f"><label id="l_${k}"><span>${d.l}</span></label><div class="seg" role="group" aria-labelledby="l_${k}">${d.o.map(o=>`<button type="button" data-k="${k}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
+  return `<div class="f"><label for="${k}"><span>${d.l}</span></label><select id="${k}">${d.o.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`;
+}
+document.getElementById('fs').innerHTML=GROUPS.map(g=>`<fieldset><legend>${g[0]}</legend><div class="fields">${g[1].map(field).join('')}</div></fieldset>`).join('');
+
+/* model: same steps as the scikit-learn pipeline */
+function features(s){
+  const z=M.num.map((k,i)=>{const v=(s[k]===''||s[k]==null||isNaN(s[k]))?M.numMedian[i]:+s[k];return (v-M.mean[i])/M.scale[i]});
+  const oh=[];M.cat.forEach((k,i)=>{const v=(s[k]===''||s[k]==null)?M.catMode[i]:+s[k];M.cats[i].forEach(c=>oh.push(v===c?1:0))});
+  return z.concat(oh);
+}
+function predict(s){const x=features(s);let t=M.b;x.forEach((v,i)=>t+=M.coef[i]*v);return 1/(1+Math.exp(-t))}
+function contributions(s){
+  const x=features(s),out=[];let j=0;
+  M.num.forEach((k,i)=>{out.push([k,M.coef[j]*x[j]]);j++});
+  M.cat.forEach((k,i)=>{let c=0;M.cats[i].forEach((_,q)=>{c+=M.coef[j]*(x[j]-M.catFreq[i][q]);j++});out.push([k,c])});
+  return out;
+}
+const name=k=>(NUM[k]||CAT[k]).l;
+function valText(k){
+  if(NUM[k])return (+state[k]).toFixed(NUM[k].step<1?1:0)+' '+NUM[k].u;
+  const o=CAT[k].o.find(o=>String(o[0])===String(state[k]===''?'':+state[k]));return o?o[1]:'';
+}
+function ecgPath(p){
+  const amp=18+p*26,beats=4+Math.round(p*4),w=600/beats;let d='M0 40';
+  for(let b=0;b<beats;b++){const x=b*w;d+=` L${x+w*.3} 40 L${x+w*.36} 34 L${x+w*.42} 40 L${x+w*.48} ${40+6} L${x+w*.52} ${40-amp} L${x+w*.56} ${40+10} L${x+w*.62} 40 L${x+w*.74} 32 L${x+w*.84} 40 L${x+w} 40`}
+  return d;
+}
+function render(){
+  M.num.forEach(k=>{document.getElementById(k).value=state[k];document.getElementById('o_'+k).textContent=valText(k)});
+  M.cat.forEach(k=>{const el=document.getElementById(k);const v=state[k]===''?'':String(+state[k]);
+    if(el)el.value=v;else document.querySelectorAll(`[data-k="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))});
+  const p=predict(state),pct=p*100;
+  document.getElementById('pct').textContent=pct<1?'<1':pct>99?'>99':Math.round(pct);
+  const v=document.getElementById('verdict');
+  v.textContent=p>=.5?(p>=.8?'High predicted risk: model predicts heart disease':'Model predicts heart disease'):(p<=.2?'Low predicted risk: model predicts no heart disease':'Model predicts no heart disease');
+  const col=p>=.5?'#ff5d72':'#7fa8e8';
+  const e=document.getElementById('ecg');e.setAttribute('d',ecgPath(p));e.style.stroke=col;
+  document.getElementById('mark').style.left=pct+'%';
+  const c=contributions(state).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);
+  const mx=Math.max(1.5,...c.map(r=>Math.abs(r[1])));
+  document.getElementById('drv').innerHTML=c.map(([k,val])=>{const w=Math.abs(val)/mx*50;
+    return `<div class="d"><span>${name(k)}</span><div class="track"><i style="${val>=0?`left:50%;width:${w}%;background:#ff5d72`:`right:50%;width:${w}%;background:#7fa8e8`}"></i></div><em>${valText(k)}, ${val>=0?'raises':'lowers'} risk</em></div>`}).join('');
+}
+document.getElementById('form').addEventListener('input',e=>{const t=e.target;if(t.id&&t.id in state){state[t.id]=t.value===''?'':+t.value;render()}});
+document.getElementById('form').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){state[b.dataset.k]=b.dataset.v===''?'':+b.dataset.v;render()}
+  else if(b.dataset.ex){const x=M.examples[b.dataset.ex];M.num.concat(M.cat).forEach(k=>state[k]=x[k]==null?'':x[k]);render()}
+  else if(b.id==='reset'){typical();render()}
+});
+const mt=M.metrics;
+document.getElementById('kpis').innerHTML=[['Recall',mt.rec,'of patients with heart disease found'],['ROC-AUC',mt.auc,'ranking quality (1.0 is perfect)'],['Accuracy',mt.acc,'of predictions correct'],['Precision',mt.prec,'of disease predictions correct']]
+ .map(r=>`<div class="kpi"><b>${r[0]==='ROC-AUC'?r[1].toFixed(2):(r[1]*100).toFixed(1)+'%'}</b><span>${r[0]}: ${r[2]}</span></div>`).join('');
+const cm=mt.cm;[['tn',cm[0][0],'correct'],['fp',cm[0][1],'false alarms'],['fnn',cm[1][0],'missed'],['tp',cm[1][1],'correct']].forEach(([id,n,l])=>document.getElementById(id).innerHTML=`<b>${n}</b>${l}`);
+typical();render();
+window.__predict=predict;
+}
+</script>
+</body>
+</html>
